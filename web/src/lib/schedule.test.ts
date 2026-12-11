@@ -8,6 +8,7 @@ import {
   attendedOn,
   changedStatuses,
   computeVisitDates,
+  copyProcedures,
   daysBetween,
   droppedRecords,
   dropRemovedTicks,
@@ -825,6 +826,52 @@ test('procedures already ticked keep their ids and ticks when a set is applied',
   assert.deepEqual(
     dropRemovedTicks(visits, procedures).map((visit) => visit.procedures),
     [['p1', 'p2'], ['p2'], []],
+  )
+})
+
+const ticked = {
+  ...makeTimeline([
+    { visitNumber: 1, week: 0, window: 3, procedures: ['p1', 'p2'] },
+    { visitNumber: 2, week: 4, window: 3, procedures: [] },
+    { visitNumber: 3, week: 8, window: 7, procedures: ['p3', 'p1'] },
+  ]),
+  procedures: soaRows,
+}
+
+test('copying procedures gives each a new id, keeps its name and place, and leaves the timeline as it was', () => {
+  const before = structuredClone(ticked)
+  assert.deepEqual(copyProcedures(ticked, countingIds()).procedures, [
+    { id: 'n1', name: 'Vitals' },
+    { id: 'n2', name: 'Bloods' },
+    { id: 'n3', name: 'ECG' },
+  ])
+  assert.deepEqual(ticked, before)
+})
+
+test('each tick follows its procedure to the new id, under the same visit number and in the same order', () => {
+  assert.deepEqual(copyProcedures(ticked, countingIds()).ticks, { 1: ['n1', 'n2'], 2: [], 3: ['n3', 'n1'] })
+})
+
+test('copied ticks are keyed by visit number, not by place in the list', () => {
+  const reversed = { ...ticked, visits: ticked.visits.toReversed() }
+  assert.deepEqual(copyProcedures(reversed, countingIds()).ticks, { 1: ['n1', 'n2'], 2: [], 3: ['n3', 'n1'] })
+})
+
+test('a tick whose procedure is not in the list is left out of the copy', () => {
+  const stale = { ...ticked, visits: [{ visitNumber: 1, week: 0, window: 3, procedures: ['gone', 'p2'] }] }
+  assert.deepEqual(copyProcedures(stale, countingIds()).ticks, { 1: ['n2'] })
+  assert.deepEqual(copyProcedures(makeTimeline(protocol), countingIds()), { procedures: [], ticks: { 1: [], 2: [], 3: [] } })
+})
+
+test('copied ticks land on fixed spacing by visit number: a visit past the end is left out, an extra one is blank', () => {
+  const copied = copyProcedures(ticked, countingIds())
+  assert.deepEqual(
+    fixedStepVisits(2, 2, 1, copied.ticks).map((visit) => visit.procedures),
+    [['n1', 'n2'], []],
+  )
+  assert.deepEqual(
+    fixedStepVisits(4, 2, 1, copied.ticks).map((visit) => visit.procedures),
+    [['n1', 'n2'], [], ['n3', 'n1'], []],
   )
 })
 

@@ -163,7 +163,11 @@ const content: { en: GuideText; ro: GuideText } = {
             week 0. <b>Per-visit spacing</b> gives each visit its own week and window, for protocols with uneven
             gaps. The preview shows the dates the visits would fall on for a first visit on the day you pick. Add
             procedures with <b>+ Add procedure</b> and tick them under the visits they belong to, then press{' '}
-            <b>Create timeline</b>.
+            <b>Create timeline</b>. To start from a timeline you already have, choose it first under{' '}
+            <b>Copy from a timeline</b>: <b>Exact copy</b> fills the form with its visits, windows, procedures and
+            ticks, named "… copy"; <b>Bring procedures</b> keeps the visits in the form and copies only its
+            procedures, ticked by visit number. Nothing is saved until <b>Create timeline</b>, and the new timeline is
+            not linked to the one it came from.
           </>
         ),
       },
@@ -559,7 +563,11 @@ const content: { en: GuideText; ro: GuideText } = {
             săptămâna 0. <b>Per-visit spacing</b> dă fiecărei vizite propria săptămână și propria fereastră, pentru
             protocoalele cu intervale inegale. Previzualizarea arată datele în care ar cădea vizitele pentru o primă
             vizită în ziua aleasă. Adăugați proceduri cu <b>+ Add procedure</b> și bifați-le sub vizitele cărora le
-            aparțin, apoi apăsați <b>Create timeline</b>.
+            aparțin, apoi apăsați <b>Create timeline</b>. Pentru a porni de la un timeline pe care îl aveți deja,
+            alegeți-l mai întâi la <b>Copy from a timeline</b>: <b>Exact copy</b> completează formularul cu vizitele,
+            ferestrele, procedurile și bifele lui, sub numele „… copy”; <b>Bring procedures</b> păstrează vizitele din
+            formular și copiază doar procedurile lui, bifate după numărul vizitei. Nimic nu se salvează până nu
+            apăsați <b>Create timeline</b>, iar noul timeline nu rămâne legat de cel din care provine.
           </>
         ),
       },
