@@ -4,6 +4,7 @@ import {
   addProcedure,
   appendNames,
   computeVisitDates,
+  copyProcedures,
   dropRemovedTicks,
   fixedStepVisits,
   longDate,
@@ -77,6 +78,10 @@ function toVisit(row: Row, index: number): TimelineVisit {
   }
 }
 
+function procedureWords(count: number): string {
+  return count === 1 ? '1 procedure' : `${count} procedures`
+}
+
 function modeClass(active: boolean): string {
   return active
     ? 'flex-1 rounded-md bg-surface px-3 py-1.5 text-slate-900 shadow-sm'
@@ -114,6 +119,8 @@ export default function Timelines() {
   const [savingSet, setSavingSet] = useState(false)
   const [setsNote, setSetsNote] = useState('')
   const [setsError, setSetsError] = useState('')
+  const [copyId, setCopyId] = useState('')
+  const [copyNote, setCopyNote] = useState('')
 
   const problem = mode === 'fixed' ? fixedProblem(count, every, windowDays) : rowsProblem(rows)
   let visits: TimelineVisit[] = []
@@ -138,6 +145,8 @@ export default function Timelines() {
     setError('')
     setSetsNote('')
     setSetsError('')
+    setCopyId('')
+    setCopyNote('')
   }
 
   function startEdit(timeline: Timeline) {
@@ -151,6 +160,65 @@ export default function Timelines() {
     setSetsNote('')
     setSetsError('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  function copyExact() {
+    const source = timelines.find((timeline) => timeline.id === copyId)
+    if (!source) return
+    if (
+      procedures.length > 0 &&
+      !window.confirm(
+        `Fill the form with a copy of "${source.name}"? This replaces the visits and the ${procedureWords(procedures.length)} in the form now.`,
+      )
+    ) {
+      return
+    }
+    const copied = copyProcedures(source, () => crypto.randomUUID())
+    setName(`${source.name} copy`)
+    setMode('per-visit')
+    setRows(source.visits.map((visit) => toRow({ ...visit, procedures: copied.ticks[visit.visitNumber] })))
+    setFixedTicks({})
+    setProcedures(copied.procedures)
+    setError('')
+    setSetsNote('')
+    setSetsError('')
+    setCopyNote(`Copied "${source.name}". Nothing is saved until you press Create timeline.`)
+  }
+
+  function bringProcedures() {
+    const source = timelines.find((timeline) => timeline.id === copyId)
+    if (!source) return
+    if (problem) {
+      setCopyNote('Procedures can be brought in once the visits below are valid.')
+      return
+    }
+    if (source.procedures.length === 0) {
+      setCopyNote(`"${source.name}" has no procedures to bring.`)
+      return
+    }
+    if (
+      procedures.length > 0 &&
+      !window.confirm(
+        `Bring the procedures of "${source.name}"? This replaces the ${procedureWords(procedures.length)} in the form now.`,
+      )
+    ) {
+      return
+    }
+    const copied = copyProcedures(source, () => crypto.randomUUID())
+    if (mode === 'fixed') {
+      setFixedTicks(copied.ticks)
+    } else {
+      setRows(
+        rows.map((row) => {
+          const visit = visits.find((candidate) => candidate.week === Number(row.week))
+          return { ...row, procedures: visit ? (copied.ticks[visit.visitNumber] ?? []) : [] }
+        }),
+      )
+    }
+    setProcedures(copied.procedures)
+    setSetsNote('')
+    setSetsError('')
+    setCopyNote(`Brought ${procedureWords(copied.procedures.length)} from "${source.name}", ticked by visit number.`)
   }
 
   function choosePerVisit() {
@@ -251,8 +319,12 @@ export default function Timelines() {
     if (!window.confirm(message)) return
     setListError('')
     const deleteError = await deleteTimeline(timeline.id)
-    if (deleteError) setListError(deleteError)
-    else if (editing?.id === timeline.id) startNew()
+    if (deleteError) {
+      setListError(deleteError)
+      return
+    }
+    if (editing?.id === timeline.id) startNew()
+    if (copyId === timeline.id) setCopyId('')
   }
 
   return (
@@ -273,6 +345,42 @@ export default function Timelines() {
             Patients already on this timeline keep their own copy of its schedule and procedures. These changes
             only reach patients you assign after saving.
           </p>
+        )}
+
+        {!editing && timelinesStatus === 'ready' && timelines.length > 0 && (
+          <div className="space-y-2 border-b border-slate-200 pb-5">
+            <label className="block space-y-1">
+              <span className={labelClass}>Copy from a timeline</span>
+              <select
+                className={`${inputClass} sm:w-60`}
+                value={copyId}
+                onChange={(event) => {
+                  setCopyId(event.target.value)
+                  setCopyNote('')
+                }}
+              >
+                <option value="">Choose a timeline…</option>
+                {timelines.map((timeline) => (
+                  <option key={timeline.id} value={timeline.id}>
+                    {timeline.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={copyExact} disabled={!copyId} className={secondaryButtonClass}>
+                Exact copy
+              </button>
+              <button type="button" onClick={bringProcedures} disabled={!copyId} className={secondaryButtonClass}>
+                Bring procedures
+              </button>
+            </div>
+            <p className="text-xs text-slate-500">
+              Exact copy fills this form with that timeline's visits, windows, procedures and ticks. Bring procedures
+              keeps the visits below and copies only its procedures, ticked by visit number.
+            </p>
+            {copyNote && <p className="text-sm text-slate-500">{copyNote}</p>}
+          </div>
         )}
 
         <label className="block space-y-1">
@@ -595,8 +703,7 @@ export default function Timelines() {
                 <h3 className="min-w-0 truncate font-semibold">{timeline.name}</h3>
                 <span className="text-xs text-slate-500">
                   {timeline.visits.length} {timeline.visits.length === 1 ? 'visit' : 'visits'}
-                  {timeline.procedures.length > 0 &&
-                    ` · ${timeline.procedures.length} ${timeline.procedures.length === 1 ? 'procedure' : 'procedures'}`}
+                  {timeline.procedures.length > 0 && ` · ${procedureWords(timeline.procedures.length)}`}
                 </span>
                 <div className="ml-auto flex gap-2">
                   <button onClick={() => startEdit(timeline)} className={secondaryButtonClass}>

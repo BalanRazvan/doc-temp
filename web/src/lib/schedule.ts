@@ -127,6 +127,24 @@ export function appendNames(procedures: Procedure[], names: string[], newId: () 
   return appended
 }
 
+export function copyProcedures(
+  timeline: Timeline,
+  newId: () => string,
+): { procedures: Procedure[]; ticks: TicksByVisit } {
+  const procedures = timeline.procedures.map((procedure) => ({ id: newId(), name: procedure.name }))
+  const newIds = new Map(timeline.procedures.map((procedure, index) => [procedure.id, procedures[index].id]))
+  const ticks: TicksByVisit = {}
+  for (const visit of timeline.visits) {
+    const ticked: string[] = []
+    for (const oldId of visit.procedures) {
+      const id = newIds.get(oldId)
+      if (id) ticked.push(id)
+    }
+    ticks[visit.visitNumber] = ticked
+  }
+  return { procedures, ticks }
+}
+
 export function snapshotVisits(timeline: Timeline, anchorISO: string): Visit[] {
   return computeVisitDates(timeline.visits, anchorISO)
 }
